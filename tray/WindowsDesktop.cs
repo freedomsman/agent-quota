@@ -11,7 +11,9 @@ namespace AgentQuota
     {
         private const string AppId = "AgentQuota.Desktop";
         private static readonly string PositionPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AgentQuota", "window-position.txt");
+            Environment.GetEnvironmentVariable("AGENT_QUOTA_SETTINGS_DIR") ??
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AgentQuota"),
+            "window-position.txt");
 
         public static void RegisterApplication(string executable)
         {
@@ -20,7 +22,7 @@ namespace AgentQuota
                 Marshal.ThrowExceptionForHR(SetCurrentProcessExplicitAppUserModelID(AppId));
                 var programs = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
                 if (string.IsNullOrEmpty(programs)) return;
-                var path = Path.Combine(programs, "Agent 额度.lnk");
+                var path = Path.Combine(programs, "Agent Quota.lnk");
                 SaveShortcut(path, executable);
             }
             catch (COMException) { }
@@ -52,7 +54,7 @@ namespace AgentQuota
 
                 link.SetPath(executable);
                 link.SetWorkingDirectory(Path.GetDirectoryName(executable));
-                link.SetDescription("Agent 额度");
+                link.SetDescription("Agent Quota");
                 link.SetIconLocation(executable, 0);
                 var value = new PropertyValue { Type = 31, Pointer = Marshal.StringToCoTaskMemUni(AppId) };
                 try

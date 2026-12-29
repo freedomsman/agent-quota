@@ -10,6 +10,10 @@ namespace AgentQuota
     {
         public static readonly Color Surface = Color.FromArgb(23, 30, 49);
         public static readonly Color SurfaceHighlight = Color.FromArgb(38, 48, 82);
+        public static readonly Color FrameEdge = Color.FromArgb(61, 73, 103);
+        public static readonly Color FrameHighlight = Color.FromArgb(52, 63, 95);
+        public static readonly Color FrameShade = Color.FromArgb(26, 34, 55);
+        public static readonly Color FrameSeam = Color.FromArgb(68, 120, 141, 189);
         public static readonly Color Card = Color.FromArgb(33, 41, 67);
         public static readonly Color Well = Color.FromArgb(22, 31, 52);
         public static readonly Color Control = Color.FromArgb(48, 57, 88);
@@ -80,6 +84,7 @@ namespace AgentQuota
             BackColor = Color.Transparent;
             ForeColor = TrayTheme.Light;
             FlatStyle = FlatStyle.Flat;
+            SetStyle(ControlStyles.Opaque, false);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -125,9 +130,13 @@ namespace AgentQuota
 
     internal sealed class Gauge : Control
     {
+        private const float DesignSize = 110;
         private readonly Color accent;
-        private readonly Label value;
-        private readonly Label caption;
+        private readonly GraphicsPath valueOutline = new GraphicsPath();
+        private readonly GraphicsPath captionOutline = new GraphicsPath();
+        private readonly FontFamily typeface;
+        private string valueText;
+        private string captionText;
         private QuotaWindow[] windows = new QuotaWindow[0];
 
         public Gauge(Color accent)
@@ -135,64 +144,80 @@ namespace AgentQuota
             this.accent = accent;
             SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.OptimizedDoubleBuffer, true);
             BackColor = Color.Transparent;
+            ResizeRedraw = true;
+            AccessibleRole = AccessibleRole.Graphic;
             Location = new Point(40, 72);
             Size = new Size(110, 110);
-            value = QuotaFlyout.MakeLabel("—", 8, 32, 94, 28, 17f, TrayTheme.Light, true);
-            caption = QuotaFlyout.MakeLabel("剩余额度", 8, 60, 94, 17, 8f, TrayTheme.Muted);
-            value.TextAlign = ContentAlignment.MiddleCenter;
-            caption.TextAlign = ContentAlignment.MiddleCenter;
-            Controls.AddRange(new Control[] { value, caption });
-            Resize += delegate { LayoutReadings(); };
+            using (var font = new Font("Microsoft YaHei UI", 10f))
+                typeface = font.FontFamily;
+            SetReadings("—", QuotaText.GaugeCaption(null));
         }
 
-        private void LayoutReadings()
+        private bool SetReadings(string value, string caption)
         {
-            var diameter = Math.Min(Width, Height);
-            if (diameter <= 0) return;
-            var scale = diameter / 110.0;
-            var textScale = Math.Min(1.65, Math.Max(.67, scale));
-            var inset = (int)Math.Round(8 * scale);
-            var valueHeight = (int)Math.Round(28 * textScale);
-            var captionScale = Math.Max(.875, textScale);
-            var captionHeight = (int)Math.Round(17 * captionScale);
-            var y = (Height - valueHeight - captionHeight) / 2;
-            ResizeFont(value, (float)(17 * textScale), FontStyle.Bold);
-            ResizeFont(caption, (float)(8 * captionScale), FontStyle.Regular);
-            value.SetBounds(inset, y, Width - 2 * inset, valueHeight);
-            caption.SetBounds(inset, y + valueHeight, Width - 2 * inset, captionHeight);
+            if (value == valueText && caption == captionText) return false;
+            valueText = value;
+            captionText = caption;
+            SetOutline(valueOutline, value, FontStyle.Bold, 25, 47, 74);
+            SetOutline(captionOutline, caption, FontStyle.Regular, 11.5f, 65, 68);
+            AccessibleName = value + " · " + caption;
+            return true;
         }
 
-        private static void ResizeFont(Label label, float points, FontStyle style)
+        private void SetOutline(GraphicsPath path, string text, FontStyle style, float size, float centerY, float maxWidth)
         {
-            var old = label.Font;
-            if (Math.Abs(old.SizeInPoints - points) < .25f) return;
-            label.Font = new Font("Microsoft YaHei UI", points, style);
-            old.Dispose();
+            path.Reset();
+            path.AddString(text, typeface, (int)style, size, PointF.Empty, StringFormat.GenericTypographic);
+            if (path.PointCount == 0) return;
+            var bounds = path.GetBounds();
+            var fit = bounds.Width > maxWidth ? maxWidth / bounds.Width : 1;
+            using (var alignment = new Matrix(fit, 0, 0, fit,
+                DesignSize / 2 - (bounds.Left + bounds.Width / 2) * fit,
+                centerY - (bounds.Top + bounds.Height / 2) * fit))
+                path.Transform(alignment);
         }
 
         public void UpdateReadings(QuotaWindow[] next)
         {
             var first = next.FirstOrDefault(window => !window.disabled &&
                 (window.remainingPercent.HasValue || window.remainingAmount.HasValue));
-            value.Text = first == null ? "—" : QuotaText.Value(first);
-            caption.Text = first == null ? "剩余额度" : first.label + "剩余";
-            if (RingPercent(windows, false) != RingPercent(next, false)
-                || RingPercent(windows, true) != RingPercent(next, true))
-            {
-                windows = next;
-                Invalidate();
-            }
+            var textChanged = SetReadings(first == null ? "—" : QuotaText.Value(first), QuotaText.GaugeCaption(first));
+            var ringChanged = RingPercent(windows, false) != RingPercent(next, false)
+                || RingPercent(windows, true) != RingPercent(next, true);
+            windows = next;
+            if (textChanged || ringChanged) Invalidate();
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
+            var unit = Math.Min(ClientSize.Width, ClientSize.Height) / DesignSize;
+            if (unit <= 0) return;
+            var state = e.Graphics.Save();
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            var unit = Math.Min(ClientSize.Width, ClientSize.Height) / 110f;
-            var outer = RectangleF.Inflate(ClientRectangle, -5 * unit, -5 * unit);
-            DrawRing(e.Graphics, outer, 5 * unit, RingPercent(windows, false), accent);
-            var inner = RectangleF.Inflate(outer, -10 * unit, -10 * unit);
-            DrawRing(e.Graphics, inner, 4 * unit, RingPercent(windows, true), Color.FromArgb(143, accent));
+            e.Graphics.TranslateTransform((ClientSize.Width - DesignSize * unit) / 2,
+                (ClientSize.Height - DesignSize * unit) / 2);
+            e.Graphics.ScaleTransform(unit, unit);
+            DrawRing(e.Graphics, new RectangleF(5, 5, 100, 100), 5, RingPercent(windows, false), accent);
+            DrawRing(e.Graphics, new RectangleF(15, 15, 80, 80), 4, RingPercent(windows, true), Color.FromArgb(143, accent));
+            using (var valueBrush = new SolidBrush(TrayTheme.Light))
+            using (var captionBrush = new SolidBrush(TrayTheme.Muted))
+            {
+                if (valueOutline.PointCount > 0) e.Graphics.FillPath(valueBrush, valueOutline);
+                if (captionOutline.PointCount > 0) e.Graphics.FillPath(captionBrush, captionOutline);
+            }
+            e.Graphics.Restore(state);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                valueOutline.Dispose();
+                captionOutline.Dispose();
+                typeface.Dispose();
+            }
+            base.Dispose(disposing);
         }
 
         private static double? RingPercent(QuotaWindow[] values, bool weekly)
