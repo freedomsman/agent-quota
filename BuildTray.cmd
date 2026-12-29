@@ -8,7 +8,7 @@ if not exist "%TRAY_COMPILER%" (
     popd
     exit /b 1
 )
-"%TRAY_COMPILER%" /nologo /utf8output /platform:anycpu /target:winexe /optimize+ /codepage:65001 /out:AgentQuotaTray.exe /win32icon:tray\AgentQuota.ico /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll tray\Backend.cs tray\Tray.cs tray\TrayTheme.cs tray\WindowsDesktop.cs
+"%TRAY_COMPILER%" /nologo /utf8output /platform:anycpu /target:winexe /optimize+ /codepage:65001 /out:AgentQuotaTray.exe /win32icon:tray\AgentQuota.ico /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll tray\Backend.cs tray\Tray.cs tray\TrayTheme.cs tray\TrayLanguage.cs tray\WindowsDesktop.cs
 set "TRAY_BUILD_RESULT=%ERRORLEVEL%"
 if "%TRAY_BUILD_RESULT%"=="0" echo Built AgentQuotaTray.exe
 popd

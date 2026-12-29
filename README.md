@@ -1,29 +1,29 @@
-# Agent 额度
+# Agent Quota
 
-Windows 桌面额度仪表，汇总 Codex 和 Google Antigravity 的剩余额度与重置倒计时。支持系统托盘、可拖动窗口、任务栏固定和网页版重置月历。
+Agent Quota is a Windows desktop dashboard for Codex and Google Antigravity subscription limits. It shows remaining quotas, reset countdowns, and a calendar of weekly resets. Open it from the system tray or pin the desktop window to the taskbar.
 
-## 快速开始
+## Getting started
 
-1. 在 Windows 上安装 [Node.js 22 或更新的 LTS 版本](https://nodejs.org/en/download)。托盘窗口需要 .NET Framework 4.8，已在 Windows 11 上运行验证。
-2. 安装并登录你自己的 Codex 和 Antigravity CLI。只使用其中一个时，可以先配置对应的 CLI。
-   - **Codex** 使用 ChatGPT 账号登录。可运行 `codex login`。程序也会尝试查找 Windows 上现有的 Codex 桌面版。详见 [Codex CLI 文档](https://learn.chatgpt.com/docs/cli)。
-   - **Antigravity** 需要 CLI 1.5.22 或更高版本。运行 `agy login` 后，可用 `agy usage --json` 检查账号是否提供额度数据。详见 [Windows 安装指南](https://antigravity.google/docs/getting-started/?tab=cli)和[额度命令](https://antigravity.google/docs/cli/commands/usage/)。
-3. 解压 Windows 发布包到一个文件夹，双击 `AgentQuotaTray.exe`。网页模式可直接双击 `Start.cmd`。
+1. On Windows, install [Node.js 22 or a newer LTS version](https://nodejs.org/en/download). The desktop window requires .NET Framework 4.8 and has been tested on Windows 11.
+2. Set up the CLI for each service you want to track:
+   - **Codex:** Sign in to your ChatGPT account with `codex login`. Agent Quota can also locate an installed Codex desktop package on Windows. See the [Codex CLI documentation](https://learn.chatgpt.com/docs/cli).
+   - **Antigravity:** Install Antigravity CLI 1.5.22 or later and run `agy login` with your Google account. Run `agy usage --json` to check whether your account reports quota. See the [Windows installation guide](https://antigravity.google/docs/getting-started/?tab=cli) and the [quota command documentation](https://antigravity.google/docs/cli/commands/usage/).
+3. Download the Windows ZIP from the GitHub Releases page, extract the entire folder, and double-click `AgentQuotaTray.exe`. To use the browser dashboard on its own, run `Start.cmd`.
 
-窗口打开后，拖动标题栏可以移动，拖动任意边缘或角可以调整大小。右上角的「□」可最大化或还原。重新打开时会恢复上次的窗口大小和位置。
+English is the default. Select **中文** in the desktop window or **简体中文** from the browser dashboard's **Language** menu. Both views share the setting, which is saved locally.
 
-右键任务栏上的应用图标可选择「固定到任务栏」。「×」关窗后，仍可点击系统托盘的双色图标重新打开。如果图标收起了，可在任务栏右下角的「^」中找到。点「打开完整面板」进入网页版。
+Drag the title bar to move the desktop window, or drag any edge or corner to resize it. The quota rings and their labels scale together, and the window remembers its size and position. On Windows 11, the frame uses system-composited rounded corners. Right-click the taskbar icon to pin the app. Closing the window returns it to the tray. Select **Open dashboard** to see the full reset calendar.
 
-## 本地数据
+## Local data and configuration
 
-服务只监听本机回环地址，默认使用 `127.0.0.1:47865`。程序通过 `codex app-server` 的 `account/rateLimits/read` 和 `agy usage --json` 查询当前使用者的额度。各平台的 CLI 管理各自的登录，显示的读数由账户类型和服务端返回值决定。
+The local service listens on the loopback interface. Its default address is `http://127.0.0.1:47865`. It queries the active user’s quota using Codex App Server’s `account/rateLimits/read` method and Antigravity’s `agy usage --json` command. Sign-in is managed by each CLI, and the data available depends on the account and the service response.
 
-如果 CLI 安装在自定义位置，可为启动进程设置 `AGENT_QUOTA_CODEX` 或 `AGENT_QUOTA_AGY`，值为对应可执行文件的绝对路径。需要更改首选端口时，可设置 `AGENT_QUOTA_PORT`。
+For a custom CLI installation, set `AGENT_QUOTA_CODEX` or `AGENT_QUOTA_AGY` to the executable’s absolute path before launching the app. Set `AGENT_QUOTA_PORT` to choose a preferred local port.
 
-## 从源码构建
+## Building from source
 
-在带 .NET Framework 4.8 编译器的 Windows 电脑上运行 `BuildTray.cmd`，它会在项目根目录生成 `AgentQuotaTray.exe`。也可直接运行 `Start.cmd` 使用网页模式。Node.js 服务使用内置模块，无需执行 `npm install`。
+In the source checkout, run `BuildTray.cmd` on a Windows machine with the .NET Framework 4.8 compiler. This creates `AgentQuotaTray.exe` in the project root. The browser dashboard uses Node.js built-in modules and requires no npm installation.
 
-- `tray/` 包含 Windows 托盘、桌面窗口和图标源码。
-- `server.mjs` 和 `providers.mjs` 提供本地服务和额度查询。
-- `index.html`、`style.css` 和 `dashboard.js` 实现网页版。
+- `tray/` contains the desktop window, tray menu, and icon.
+- `server.mjs` and `providers.mjs` implement the local service and provider queries.
+- `index.html`, `style.css`, and `dashboard.js` implement the browser dashboard.
