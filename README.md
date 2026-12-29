@@ -41,3 +41,7 @@ In the source checkout, run `BuildTray.cmd` on a Windows machine with the .NET F
 - `tray/` contains the desktop window, tray menu, and icon.
 - `server.mjs` and `providers.mjs` implement the local service and provider queries.
 - `index.html`, `style.css`, and `dashboard.js` implement the browser dashboard.
+
+## License
+
+Agent Quota is available under the [MIT License](LICENSE).
