@@ -1,0 +1,11 @@
+/AgentQuotaTray.exe
+*.pdb
+*.log
+/.vs/
+/bin/
+/obj/
+/node_modules/
+/work/
+/outputs/
+.env
+.env.*
