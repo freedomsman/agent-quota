@@ -1,6 +1,20 @@
 # Agent Quota
 
+**[Download Agent Quota v1.1.0 for Windows (.zip)](https://github.com/freedomsman/agent-quota/releases/download/v1.1.0/AgentQuota-v1.1.0-Windows.zip)** · [Release notes](https://github.com/freedomsman/agent-quota/releases/tag/v1.1.0)
+
 Agent Quota is a Windows desktop dashboard for Codex and Google Antigravity subscription limits. It shows remaining quotas, reset countdowns, and a calendar of weekly resets. Open it from the system tray or pin the desktop window to the taskbar.
+
+## Screenshots
+
+Both screenshots show sample quota data.
+
+### Windows tray window
+
+![Agent Quota tray window showing two quota rings and reset countdowns](screenshot-tray.png)
+
+### Local web dashboard
+
+![Agent Quota web dashboard showing both providers, the reset calendar, and upcoming resets](screenshot-dashboard.png)
 
 ## Getting started
 
@@ -8,7 +22,7 @@ Agent Quota is a Windows desktop dashboard for Codex and Google Antigravity subs
 2. Set up the CLI for each service you want to track:
    - **Codex:** Sign in to your ChatGPT account with `codex login`. Agent Quota can also locate an installed Codex desktop package on Windows. See the [Codex CLI documentation](https://learn.chatgpt.com/docs/cli).
    - **Antigravity:** Install Antigravity CLI 1.5.22 or later and run `agy login` with your Google account. Run `agy usage --json` to check whether your account reports quota. See the [Windows installation guide](https://antigravity.google/docs/getting-started/?tab=cli) and the [quota command documentation](https://antigravity.google/docs/cli/commands/usage/).
-3. Download the Windows ZIP from the GitHub Releases page, extract the entire folder, and double-click `AgentQuotaTray.exe`. To use the browser dashboard on its own, run `Start.cmd`.
+3. Extract the entire Windows ZIP and double-click `AgentQuotaTray.exe`. To use the browser dashboard on its own, run `Start.cmd`.
 
 English is the default. Select **中文** in the desktop window or **简体中文** from the browser dashboard's **Language** menu. Both views share the setting, which is saved locally.
 
