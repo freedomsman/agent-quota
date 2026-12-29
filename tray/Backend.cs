@@ -21,27 +21,30 @@ namespace AgentQuota
 
         public Uri Address { get; private set; }
 
-        public async Task<QuotaSnapshot> ReadAsync(bool refresh)
+        public async Task<QuotaSnapshot> ReadAsync(bool refresh, string language = null)
         {
             if (Address == null)
                 Address = await StartOrReuseAsync();
 
             try
             {
-                var uri = new Uri(Address, refresh ? "api/refresh" : "api/quotas");
-                using (var request = new HttpRequestMessage(refresh ? HttpMethod.Post : HttpMethod.Get, uri))
-                using (var response = await client.SendAsync(request))
+                var uri = new Uri(Address, language != null ? "api/language" : refresh ? "api/refresh" : "api/quotas");
+                using (var request = new HttpRequestMessage(language != null || refresh ? HttpMethod.Post : HttpMethod.Get, uri))
                 {
-                    response.EnsureSuccessStatusCode();
-                    var snapshot = json.Deserialize<QuotaSnapshot>(await response.Content.ReadAsStringAsync());
-                    if (snapshot == null || snapshot.providers == null)
-                        throw new InvalidOperationException("本地服务未返回额度。");
-                    return snapshot;
+                    if (language != null) request.Content = new StringContent(language);
+                    using (var response = await client.SendAsync(request))
+                    {
+                        response.EnsureSuccessStatusCode();
+                        var snapshot = json.Deserialize<QuotaSnapshot>(await response.Content.ReadAsStringAsync());
+                        if (snapshot == null || snapshot.providers == null)
+                            throw new InvalidOperationException("The local service did not return quota.");
+                        return snapshot;
+                    }
                 }
             }
             catch
             {
-                Address = null;
+                if (language == null) Address = null;
                 throw;
             }
         }
@@ -66,7 +69,7 @@ namespace AgentQuota
             {
                 if (args.Data == null)
                 {
-                    completion.TrySetException(new InvalidOperationException("本地服务启动失败。"));
+                    completion.TrySetException(new InvalidOperationException("The local service could not start."));
                     return;
                 }
 
@@ -85,7 +88,7 @@ namespace AgentQuota
                 process.BeginOutputReadLine();
                 process.BeginErrorReadLine();
                 if (await Task.WhenAny(completion.Task, Task.Delay(8000)) != completion.Task)
-                    throw new TimeoutException("本地服务启动超时。");
+                    throw new TimeoutException("The local service timed out during startup.");
                 return await completion.Task;
             }
             catch
@@ -108,7 +111,7 @@ namespace AgentQuota
             }
             var defaultPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "nodejs", "node.exe");
             if (File.Exists(defaultPath)) return defaultPath;
-            throw new FileNotFoundException("找不到 Node.js。请安装 Node.js 22 或更高版本。");
+            throw new FileNotFoundException("Node.js 22 or newer was not found.");
         }
 
         private void StopChild()
@@ -133,6 +136,7 @@ namespace AgentQuota
 
     internal sealed class QuotaSnapshot
     {
+        public string language { get; set; }
         public QuotaProvider[] providers { get; set; }
     }
 
@@ -160,6 +164,7 @@ namespace AgentQuota
     internal sealed class QuotaWindow
     {
         public string label { get; set; }
+        public int? minutes { get; set; }
         public bool weekly { get; set; }
         public double? remainingPercent { get; set; }
         public double? remainingAmount { get; set; }
