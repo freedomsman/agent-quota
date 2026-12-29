@@ -1,6 +1,9 @@
-import { readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { defaultLanguage, isLanguage, localizeGroups, quotaError } from './localization.mjs'
 import { openOnWindows, readAntigravity, readCodex } from './providers.mjs'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
@@ -10,12 +13,18 @@ const manualInterval = 5_000
 const host = '127.0.0.1'
 const port = Number(process.env.AGENT_QUOTA_PORT ?? 47865)
 const appId = 'agent-quota-local-v1'
+const apiVersion = 2
 const managedByTray = process.argv.includes('--tray')
+const settingsDir = process.env.AGENT_QUOTA_SETTINGS_DIR
+  || join(process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local'), 'AgentQuota')
+const languagePath = join(settingsDir, 'language.txt')
+let language = readLanguage()
 
 const files = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/dashboard.js', ['dashboard.js', 'text/javascript; charset=utf-8']],
+  ['/web-language.js', ['web-language.js', 'text/javascript; charset=utf-8']],
 ].map(([route, [file, type]]) => [route, { type, body: readFileSync(new URL(file, import.meta.url)) }]))
 
 const providers = [
@@ -24,6 +33,27 @@ const providers = [
 ].map(provider => ({
   ...provider, groups: [], updatedAt: null, attemptedAt: 0, task: null, error: null,
 }))
+
+function readLanguage() {
+  try {
+    const value = readFileSync(languagePath, 'utf8').trim()
+    return isLanguage(value) ? value : defaultLanguage
+  } catch {
+    return defaultLanguage
+  }
+}
+
+function saveLanguage(value) {
+  mkdirSync(settingsDir, { recursive: true })
+  const temporary = `${languagePath}.${process.pid}.tmp`
+  try {
+    writeFileSync(temporary, value + '\n', 'utf8')
+    renameSync(temporary, languagePath)
+    language = value
+  } finally {
+    if (language !== value) rmSync(temporary, { force: true })
+  }
+}
 
 function refresh(force) {
   const now = Date.now()
@@ -36,11 +66,7 @@ function refresh(force) {
       provider.updatedAt = new Date().toISOString()
       provider.error = null
     }, error => {
-      const code = typeof error.code === 'string' && /^[a-z-]+$/.test(error.code) ? error.code : 'read-failed'
-      provider.error = {
-        code,
-        message: code === 'read-failed' ? '额度读取失败。请检查 CLI 登录和网络后刷新。' : error.message,
-      }
+      provider.error = typeof error.code === 'string' && /^[a-z-]+$/.test(error.code) ? error.code : 'read-failed'
     }).finally(() => { provider.task = null })
   }
 }
@@ -59,6 +85,37 @@ function json(response, status, body) {
   write(response, status, 'application/json; charset=utf-8', JSON.stringify(body))
 }
 
+function snapshot() {
+  return {
+    language,
+    intervalMs: interval,
+    providers: providers.map(({ id, groups, updatedAt, task, error }) => ({
+      id, groups: localizeGroups(groups, language), updatedAt, busy: task !== null,
+      error: error ? quotaError(id, error, language) : null,
+    })),
+  }
+}
+
+function changeLanguage(request, response) {
+  let body = ''
+  request.setEncoding('utf8')
+  request.on('data', chunk => {
+    if (body.length <= 16) body = (body + chunk).slice(0, 17)
+  })
+  request.on('end', () => {
+    if (!isLanguage(body)) {
+      json(response, 400, { error: 'Unsupported language' })
+      return
+    }
+    try {
+      if (body !== language) saveLanguage(body)
+      json(response, 200, snapshot())
+    } catch {
+      json(response, 500, { error: 'Could not save language' })
+    }
+  })
+}
+
 const server = createServer((request, response) => {
   const address = server.address()
   const hosts = [`${host}:${address.port}`, `localhost:${address.port}`]
@@ -68,24 +125,23 @@ const server = createServer((request, response) => {
   }
 
   const route = (request.url || '').split('?', 1)[0]
+  const origin = request.headers.origin
+  if (route.startsWith('/api/') && origin && origin !== `http://${request.headers.host}`) {
+    json(response, 403, { error: 'Local requests only' })
+    return
+  }
   if (route === '/api/health' && request.method === 'GET') {
-    json(response, 200, { app: appId })
+    json(response, 200, { app: appId, apiVersion })
+    return
+  }
+  if (route === '/api/language' && request.method === 'POST') {
+    changeLanguage(request, response)
     return
   }
   if (route === '/api/quotas' && request.method === 'GET'
     || route === '/api/refresh' && request.method === 'POST') {
-    const origin = request.headers.origin
-    if (origin && origin !== `http://${request.headers.host}`) {
-      json(response, 403, { error: 'Local requests only' })
-      return
-    }
     refresh(request.method === 'POST')
-    json(response, 200, {
-      intervalMs: interval,
-      providers: providers.map(({ id, groups, updatedAt, task, error }) => ({
-        id, groups, updatedAt, busy: task !== null, error,
-      })),
-    })
+    json(response, 200, snapshot())
     return
   }
   if (route === '/favicon.ico' && request.method === 'GET') {
@@ -126,7 +182,8 @@ server.on('error', async error => {
   const url = `http://${host}:${port}`
   try {
     const result = await fetch(url + '/api/health', { signal: AbortSignal.timeout(1000) })
-    if (result.ok && (await result.json()).app === appId) {
+    const peer = result.ok ? await result.json() : null
+    if (peer?.app === appId && peer.apiVersion === apiVersion) {
       if (managedByTray) publish(url)
       else {
         console.log(`Agent Quota is already running: ${url}`)

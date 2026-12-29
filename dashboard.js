@@ -1,14 +1,10 @@
-'use strict'
+import { makeLanguage } from './web-language.js'
 
 const providerNames = { codex: 'Codex', antigravity: 'Antigravity' }
-const monthFormat = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long' })
-const fullDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
-const eventDate = new Intl.DateTimeFormat('zh-CN', {
-  month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-})
-const clock = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-const number = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 })
+let locale = makeLanguage('en')
+let copy = locale.copy
 const refreshButton = document.querySelector('#refresh')
+const languageSelect = document.querySelector('#language')
 const syncStatus = document.querySelector('#sync-status')
 const upcoming = document.querySelector('#upcoming')
 const selected = new Map()
@@ -18,6 +14,8 @@ let month = firstOfMonth(new Date())
 let currentDay = dayKey(new Date())
 let requestInFlight = false
 let connectionError = false
+let requestedLanguage = null
+let languageError = false
 let pollTimer
 let calendarTimer
 
@@ -32,21 +30,37 @@ function dayKey(date) {
   return [date.getFullYear(), date.getMonth() + 1, date.getDate()].join('/')
 }
 
+function applyLanguage(language) {
+  locale = makeLanguage(language)
+  copy = locale.copy
+  document.documentElement.lang = locale.language
+  document.title = copy.appName
+  for (const element of document.querySelectorAll('[data-copy]')) {
+    element.textContent = copy[element.dataset.copy]
+  }
+  for (const element of document.querySelectorAll('[data-copy-label]')) {
+    element.setAttribute('aria-label', copy[element.dataset.copyLabel])
+  }
+  document.querySelectorAll('.weekdays span').forEach((weekday, index) => {
+    weekday.textContent = copy.weekdays[index]
+  })
+}
+
 function firstOfMonth(date) {
   return new Date(date.getFullYear(), date.getMonth(), 1, 12)
 }
 
 function readableCountdown(resetAt, now) {
   const difference = Date.parse(resetAt) - now
-  if (difference <= 0) return '已到重置时间'
+  if (difference <= 0) return copy.expired
   const seconds = Math.ceil(difference / 1000)
-  if (seconds < 60) return `${seconds} 秒后重置`
+  if (seconds < 60) return copy.seconds(seconds)
   const days = Math.floor(seconds / 86400)
   const hours = Math.floor(seconds / 3600) % 24
   const mins = Math.floor(seconds / 60) % 60
-  if (days) return `${days} 天 ${hours} 小时后重置`
-  if (hours) return `${hours} 小时 ${mins} 分后重置`
-  return `${mins} 分 ${seconds % 60} 秒后重置`
+  if (days) return copy.daysHours(days, hours)
+  if (hours) return copy.hoursMinutes(hours, mins)
+  return copy.minutesSeconds(mins, seconds % 60)
 }
 
 function updateClocks() {
@@ -62,12 +76,12 @@ function updateClocks() {
 }
 
 function quotaValue(window) {
-  if (window.disabled) return '已停用'
+  if (window.disabled) return copy.disabled
   if (window.remainingPercent !== null) {
     const value = window.remainingPercent
-    return value > 0 && value < 0.1 ? '<0.1%' : `${number.format(value)}%`
+    return value > 0 && value < 0.1 ? '<0.1%' : `${locale.number.format(value)}%`
   }
-  if (window.remainingAmount !== null) return number.format(window.remainingAmount)
+  if (window.remainingAmount !== null) return locale.number.format(window.remainingAmount)
   return '—'
 }
 
@@ -90,7 +104,7 @@ function renderGauge(windows) {
   if (measurable[1]) gauge.append(ring(measurable[1], 'inner'))
   gauge.append(
     element('div', 'gauge-number' + (head?.remainingPercent === null ? ' amount' : ''), head ? quotaValue(head) : '—'),
-    element('div', 'gauge-caption', head ? `${head.label}剩余` : '当前无百分比'),
+    element('div', 'gauge-caption', head ? copy.remaining(head.label) : copy.noPercent),
   )
   return gauge
 }
@@ -101,11 +115,11 @@ function renderQuotaList(windows) {
     const caution = isLow(window) ? ' low' : ''
     const row = element('li', 'quota-row' + caution)
     const showReset = window.resetAt && !window.disabled
-    const time = showReset ? element('time', 'quota-time') : element('span', 'quota-time', '暂无重置时间')
+    const time = showReset ? element('time', 'quota-time') : element('span', 'quota-time', copy.noReset)
     if (showReset) {
       time.dateTime = window.resetAt
       time.dataset.countdown = ''
-      time.title = fullDate.format(new Date(window.resetAt))
+      time.title = locale.fullDate.format(new Date(window.resetAt))
     }
     row.append(element('span', 'quota-name', window.label), element('strong', 'quota-value' + caution, quotaValue(window)), time)
     list.append(row)
@@ -128,9 +142,9 @@ function renderProvider(provider) {
 
   if (!group) {
     const placeholder = element('div', 'provider-placeholder')
-    const status = provider.busy ? '正在读取额度' : '额度暂不可用'
+    const status = provider.busy ? copy.loading : copy.unavailable
     placeholder.append(element('strong', '', status))
-    if (!provider.busy) placeholder.append(element('p', '', provider.error?.message || 'CLI 未返回可显示的额度。'))
+    if (!provider.busy) placeholder.append(element('p', '', provider.error?.message || copy.noReadings))
     content.replaceChildren(placeholder)
     return
   }
@@ -140,8 +154,8 @@ function renderProvider(provider) {
   layout.append(renderGauge(windows), renderQuotaList(windows))
   content.replaceChildren(layout)
   if (provider.error) {
-    const checked = fullDate.format(new Date(provider.updatedAt))
-    content.append(element('p', 'provider-note warning', `刷新失败 · 显示 ${checked} 的读数。 ${provider.error.message}`))
+    const checked = locale.fullDate.format(new Date(provider.updatedAt))
+    content.append(element('p', 'provider-note warning', copy.stale(checked, provider.error.message)))
   }
 }
 
@@ -159,7 +173,7 @@ function calendarEvents() {
 function eventLabel(event) {
   const provider = providerNames[event.provider]
   const group = event.group && event.group !== provider ? ` · ${event.group}` : ''
-  return `${provider}${group} ${fullDate.format(event.date)}${event.stale ? '（上次读数）' : ''}`
+  return `${provider}${group} ${locale.fullDate.format(event.date)}${event.stale ? ` · ${copy.lastReading}` : ''}`
 }
 
 function renderUpcoming(events) {
@@ -168,16 +182,16 @@ function renderUpcoming(events) {
     const item = element('li', 'event')
     const name = element('span')
     name.append(element('i', `dot ${event.provider}`), document.createTextNode(providerNames[event.provider]))
-    const time = element('time', '', eventDate.format(event.date))
+    const time = element('time', '', locale.eventDate.format(event.date))
     time.dateTime = event.date.toISOString()
     time.title = eventLabel(event)
     item.append(name, time)
-    const detail = [event.group !== providerNames[event.provider] ? event.group : '', event.stale ? '上次读数' : '']
+    const detail = [event.group !== providerNames[event.provider] ? event.group : '', event.stale ? copy.lastReading : '']
       .filter(Boolean).join(' · ')
     if (detail) item.append(element('span', 'event-group', detail))
     return item
   })
-  upcoming.replaceChildren(...(items.length ? items : [element('li', 'event-empty', '暂无已知的周额度重置时间')]))
+  upcoming.replaceChildren(...(items.length ? items : [element('li', 'event-empty', copy.noUpcoming)]))
   clearTimeout(calendarTimer)
   if (future[0]) calendarTimer = setTimeout(() => renderUpcoming(calendarEvents()),
     Math.min(future[0].date.getTime() - Date.now() + 100, 2_147_000_000))
@@ -192,7 +206,7 @@ function renderCalendar() {
     byDate.get(key).push(event)
   }
 
-  document.querySelector('#month-label').textContent = monthFormat.format(month)
+  document.querySelector('#month-label').textContent = locale.monthFormat.format(month)
   const start = new Date(month)
   const offset = (start.getDay() + 6) % 7
   start.setDate(1 - offset)
@@ -230,29 +244,40 @@ function updateStatus() {
   refreshButton.disabled = busy
   const times = providers.map(provider => Date.parse(provider.updatedAt)).filter(Number.isFinite)
   const errors = providers.filter(provider => provider.error).length
-  if (connectionError) syncStatus.textContent = '本地服务未连接'
-  else if (busy) syncStatus.textContent = '正在读取额度'
-  else if (errors && times.length) syncStatus.textContent = '部分读数未更新'
-  else if (errors) syncStatus.textContent = '额度暂不可用'
-  else if (times.length) syncStatus.textContent = `更新于 ${clock.format(Math.max(...times))}`
-  else syncStatus.textContent = '等待读取'
+  if (connectionError) syncStatus.textContent = copy.disconnected
+  else if (languageError) syncStatus.textContent = copy.languageFailed
+  else if (busy) syncStatus.textContent = copy.loading
+  else if (errors && times.length) syncStatus.textContent = copy.incomplete
+  else if (errors) syncStatus.textContent = copy.unavailable
+  else if (times.length) syncStatus.textContent = copy.updated(locale.clock.format(Math.max(...times)))
+  else syncStatus.textContent = copy.pending
 }
 
 async function update(force = false) {
   if (requestInFlight) return
   clearTimeout(pollTimer)
   requestInFlight = true
+  const setting = requestedLanguage
+  requestedLanguage = null
   if (force) updateStatus()
   try {
-    const response = await fetch(force ? '/api/refresh' : '/api/quotas', {
-      method: force ? 'POST' : 'GET',
+    const response = await fetch(setting ? '/api/language' : force ? '/api/refresh' : '/api/quotas', {
+      method: setting || force ? 'POST' : 'GET',
+      body: setting || undefined,
       signal: AbortSignal.timeout(6000),
     })
+    if (!response.ok && setting) {
+      languageError = true
+      return
+    }
     if (!response.ok) throw new Error('Local request failed')
-    const next = (await response.json()).providers
+    const { providers: next, language } = await response.json()
+    const languageChanged = language && language !== locale.language
+    if (languageChanged) applyLanguage(language)
+    if (setting) languageError = false
     const recovered = connectionError
     connectionError = false
-    if (recovered || JSON.stringify(next) !== JSON.stringify(providers)) {
+    if (languageChanged || recovered || JSON.stringify(next) !== JSON.stringify(providers)) {
       providers = next
       providers.forEach(renderProvider)
       renderCalendar()
@@ -266,14 +291,16 @@ async function update(force = false) {
     updateClocks()
   } finally {
     requestInFlight = false
+    if (!requestedLanguage) languageSelect.value = locale.language
     updateStatus()
-    pollTimer = setTimeout(update, providers.some(provider => provider.busy) ? 750 : 15_000)
+    const delay = requestedLanguage ? 0 : providers.some(provider => provider.busy) ? 750 : 5000
+    pollTimer = setTimeout(update, delay)
   }
 }
 
 function renderCurrentProvider(provider) {
   const error = provider.error ?? (connectionError
-    ? { message: '请确认 Start.cmd 的窗口正在运行，然后点击刷新。' }
+    ? { message: copy.restart }
     : null)
   renderProvider({ ...provider, error })
 }
@@ -300,6 +327,10 @@ document.querySelector('#today').addEventListener('click', () => {
   renderCalendar()
 })
 refreshButton.addEventListener('click', () => update(true))
+languageSelect.addEventListener('change', () => {
+  requestedLanguage = languageSelect.value
+  update()
+})
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) update()
 })

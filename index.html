@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>Agent 额度</title>
+  <title>Agent Quota</title>
   <link rel="stylesheet" href="/style.css">
-  <script src="/dashboard.js" defer></script>
+  <script src="/dashboard.js" type="module"></script>
 </head>
 <body>
   <main class="dashboard">
@@ -14,24 +14,30 @@
       <div class="heading">
         <div class="heading-icon" aria-hidden="true"><i></i><i></i><i></i></div>
         <div>
-          <h1>Agent 额度</h1>
-          <p class="subtitle">订阅剩余额度与重置时间</p>
+          <h1 data-copy="appName">Agent Quota</h1>
+          <p class="subtitle" data-copy="subtitle">Subscription limits and reset times</p>
         </div>
       </div>
       <div class="toolbar">
-        <p id="sync-status" class="sync-status" role="status">正在读取额度</p>
-        <button class="button refresh-button" id="refresh" type="button"><span aria-hidden="true">↻</span> 刷新</button>
+        <p id="sync-status" class="sync-status" role="status">Reading quota…</p>
+        <div class="toolbar-actions">
+          <select id="language" class="language-select" aria-label="Language" data-copy-label="language">
+            <option value="en">English</option>
+            <option value="zh-CN" lang="zh-CN">简体中文</option>
+          </select>
+          <button class="button refresh-button" id="refresh" type="button"><span aria-hidden="true">↻</span><span data-copy="refresh">Refresh</span></button>
+        </div>
       </div>
     </header>
 
-    <section class="provider-grid" aria-label="各平台额度">
+    <section class="provider-grid" aria-label="Provider quotas" data-copy-label="providers">
       <article class="provider codex" id="codex" aria-labelledby="codex-title">
         <header class="provider-header">
           <div class="provider-identity">
             <span class="provider-icon" aria-hidden="true">C</span>
             <h2 id="codex-title">Codex</h2>
           </div>
-          <select class="group-select" aria-label="Codex 额度组" hidden></select>
+          <select class="group-select" aria-label="Codex quota group" data-copy-label="codexGroup" hidden></select>
         </header>
         <div class="provider-content"></div>
       </article>
@@ -41,7 +47,7 @@
             <span class="provider-icon" aria-hidden="true">A</span>
             <h2 id="antigravity-title">Antigravity</h2>
           </div>
-          <select class="group-select" aria-label="Antigravity 模型组" hidden></select>
+          <select class="group-select" aria-label="Antigravity model group" data-copy-label="antigravityGroup" hidden></select>
         </header>
         <div class="provider-content"></div>
       </article>
@@ -51,25 +57,25 @@
       <div class="calendar-main">
         <header class="calendar-header">
           <div>
-            <h2 id="calendar-title">重置月历</h2>
-            <p class="calendar-subtitle">每周额度的重置日期</p>
+            <h2 id="calendar-title" data-copy="calendar">Reset calendar</h2>
+            <p class="calendar-subtitle" data-copy="calendarDetail">Weekly quota reset dates</p>
           </div>
           <div class="calendar-actions">
-            <button class="button icon-button" id="previous" type="button" aria-label="上个月">‹</button>
+            <button class="button icon-button" id="previous" type="button" aria-label="Previous month" data-copy-label="previous">‹</button>
             <span id="month-label" aria-live="polite"></span>
-            <button class="button icon-button" id="next" type="button" aria-label="下个月">›</button>
-            <button class="button today-button" id="today" type="button">今天</button>
+            <button class="button icon-button" id="next" type="button" aria-label="Next month" data-copy-label="next">›</button>
+            <button class="button today-button" id="today" type="button" data-copy="today">Today</button>
           </div>
         </header>
         <div class="weekdays" aria-hidden="true">
-          <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+          <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
         </div>
-        <div class="days" id="days" aria-label="月历日期"></div>
+        <div class="days" id="days" aria-label="Calendar dates" data-copy-label="days"></div>
       </div>
       <aside class="reset-sidebar" aria-labelledby="upcoming-title">
-        <h3 id="upcoming-title">即将重置</h3>
+        <h3 id="upcoming-title" data-copy="upcoming">Upcoming resets</h3>
         <ul id="upcoming" class="upcoming"></ul>
-        <div class="calendar-legend" aria-label="平台图例">
+        <div class="calendar-legend" aria-label="Provider legend" data-copy-label="legend">
           <span><i class="dot codex"></i>Codex</span>
           <span><i class="dot antigravity"></i>Antigravity</span>
         </div>
