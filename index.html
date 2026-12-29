@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Agent 额度</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/dashboard.js" defer></script>
+</head>
+<body>
+  <main class="dashboard">
+    <header class="page-header">
+      <div class="heading">
+        <div class="heading-icon" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div>
+          <h1>Agent 额度</h1>
+          <p class="subtitle">订阅剩余额度与重置时间</p>
+        </div>
+      </div>
+      <div class="toolbar">
+        <p id="sync-status" class="sync-status" role="status">正在读取额度</p>
+        <button class="button refresh-button" id="refresh" type="button"><span aria-hidden="true">↻</span> 刷新</button>
+      </div>
+    </header>
+
+    <section class="provider-grid" aria-label="各平台额度">
+      <article class="provider codex" id="codex" aria-labelledby="codex-title">
+        <header class="provider-header">
+          <div class="provider-identity">
+            <span class="provider-icon" aria-hidden="true">C</span>
+            <h2 id="codex-title">Codex</h2>
+          </div>
+          <select class="group-select" aria-label="Codex 额度组" hidden></select>
+        </header>
+        <div class="provider-content"></div>
+      </article>
+      <article class="provider antigravity" id="antigravity" aria-labelledby="antigravity-title">
+        <header class="provider-header">
+          <div class="provider-identity">
+            <span class="provider-icon" aria-hidden="true">A</span>
+            <h2 id="antigravity-title">Antigravity</h2>
+          </div>
+          <select class="group-select" aria-label="Antigravity 模型组" hidden></select>
+        </header>
+        <div class="provider-content"></div>
+      </article>
+    </section>
+
+    <section class="calendar-panel" aria-labelledby="calendar-title">
+      <div class="calendar-main">
+        <header class="calendar-header">
+          <div>
+            <h2 id="calendar-title">重置月历</h2>
+            <p class="calendar-subtitle">每周额度的重置日期</p>
+          </div>
+          <div class="calendar-actions">
+            <button class="button icon-button" id="previous" type="button" aria-label="上个月">‹</button>
+            <span id="month-label" aria-live="polite"></span>
+            <button class="button icon-button" id="next" type="button" aria-label="下个月">›</button>
+            <button class="button today-button" id="today" type="button">今天</button>
+          </div>
+        </header>
+        <div class="weekdays" aria-hidden="true">
+          <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+        </div>
+        <div class="days" id="days" aria-label="月历日期"></div>
+      </div>
+      <aside class="reset-sidebar" aria-labelledby="upcoming-title">
+        <h3 id="upcoming-title">即将重置</h3>
+        <ul id="upcoming" class="upcoming"></ul>
+        <div class="calendar-legend" aria-label="平台图例">
+          <span><i class="dot codex"></i>Codex</span>
+          <span><i class="dot antigravity"></i>Antigravity</span>
+        </div>
+      </aside>
+    </section>
+  </main>
+</body>
+</html>
